@@ -1,0 +1,1050 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="生活看板" />
+  <meta name="theme-color" content="#090d16" />
+  <title>生活看板 · 港鐵與天氣</title>
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%230f172a'/%3E%3Cstop offset='100%25' stop-color='%231e3a8a'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='180' height='180' rx='40' fill='url(%23g)'/%3E%3Ccircle cx='122' cy='58' r='22' fill='%23fbbf24'/%3E%3Cpath d='M52 122h76c11 0 20-8 20-18 0-9-7-17-16-18-3-14-16-24-31-24-13 0-24 8-29 19-11 1-20 10-20 21 0 11 9 20 20 20z' fill='%2338bdf8'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg-primary: #090d16;
+      --card-bg: rgba(20, 28, 46, 0.72);
+      --card-border: rgba(255, 255, 255, 0.09);
+      --inner-bg: rgba(11, 16, 28, 0.65);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent-blue: #38bdf8;
+      --accent-green: #34d399;
+      --accent-amber: #fbbf24;
+      --accent-red: #f87171;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang HK", "Helvetica Neue", sans-serif;
+      background: radial-gradient(circle at 15% 0%, #162447 0%, #090d16 55%, #05080f 100%);
+      color: var(--text-main);
+      min-height: 100vh;
+      padding: calc(env(safe-area-inset-top, 20px) + 14px) 16px calc(env(safe-area-inset-bottom, 20px) + 24px);
+      display: flex;
+      justify-content: center;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 460px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* 頂部時間與刷新狀態 */
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 4px 4px 2px;
+    }
+
+    .date-text {
+      font-size: 13px;
+      color: var(--text-muted);
+      font-weight: 500;
+      margin-bottom: 2px;
+    }
+
+    .clock-row {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+    }
+
+    .clock-main {
+      font-size: 32px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .clock-sec {
+      font-size: 15px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .refresh-box {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .refresh-info {
+      text-align: right;
+    }
+
+    .countdown-line {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 5px;
+      font-size: 12px;
+      color: var(--accent-green);
+      font-weight: 600;
+    }
+
+    .pulse-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent-green);
+      box-shadow: 0 0 8px var(--accent-green);
+      animation: pulse 1.8s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.85); }
+    }
+
+    .last-update {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .icon-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.92);
+      background: rgba(56, 189, 248, 0.2);
+    }
+
+    .spin {
+      animation: spin 0.7s linear infinite;
+    }
+
+    @keyframes spin {
+      100% { transform: rotate(360deg); }
+    }
+
+    /* GPS 狀態條 */
+    .gps-banner {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+    }
+
+    .gps-status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+      color: #e2e8f0;
+      line-height: 1.35;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background: var(--accent-amber);
+    }
+
+    .status-dot.ok {
+      background: var(--accent-green);
+      box-shadow: 0 0 8px rgba(52, 211, 153, 0.7);
+    }
+
+    .gps-btn {
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: var(--accent-blue);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 10px;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .gps-btn:active {
+      background: rgba(56, 189, 248, 0.28);
+    }
+
+    /* 主卡片 */
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 20px;
+      padding: 16px;
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 14px;
+      gap: 10px;
+    }
+
+    .station-title {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+    }
+
+    .station-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .line-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .line-color-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+
+    select.clean-select {
+      appearance: none;
+      -webkit-appearance: none;
+      background: rgba(15, 23, 42, 0.85) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%2394a3b8' viewBox='0 0 16 16'%3E%3Cpath d='M7.247 11.14 2.451 5.658C1.885 5.013 2.345 4 3.204 4h9.592a1 1 0 0 1 .753 1.659l-4.796 5.48a1 1 0 0 1-1.506 0z'/%3E%3C/svg%3E") no-repeat right 10px center;
+      border: 1px solid var(--card-border);
+      color: var(--text-main);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 7px 28px 7px 11px;
+      border-radius: 11px;
+      max-width: 135px;
+      cursor: pointer;
+    }
+
+    /* 路線區塊 */
+    .line-section {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .line-section:last-child {
+      margin-bottom: 0;
+    }
+
+    .line-divider-label {
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding-left: 2px;
+      margin-top: 2px;
+    }
+
+    .dir-box {
+      background: var(--inner-bg);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 15px;
+      padding: 12px;
+    }
+
+    .dir-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 9px;
+    }
+
+    .dir-title {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .dir-badge {
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(56, 189, 248, 0.18);
+      color: var(--accent-blue);
+      font-weight: 700;
+    }
+
+    .dir-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .train-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .train-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 7px 9px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    .train-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+    }
+
+    .plat-tag {
+      font-size: 11px;
+      color: var(--accent-blue);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      background: rgba(56, 189, 248, 0.1);
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-weight: 600;
+    }
+
+    .dest-name {
+      font-weight: 600;
+    }
+
+    .exact-time {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .train-right {
+      display: flex;
+      align-items: baseline;
+      gap: 3px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .eta-num {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .eta-num.urgent {
+      color: var(--accent-green);
+    }
+
+    .eta-unit {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .empty-msg {
+      font-size: 13px;
+      color: var(--text-muted);
+      text-align: center;
+      padding: 10px 0;
+    }
+
+    /* 天氣區塊 */
+    .weather-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .metric-box {
+      background: var(--inner-bg);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 15px;
+      padding: 13px 14px;
+    }
+
+    .metric-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+
+    .metric-val {
+      font-size: 30px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      display: flex;
+      align-items: baseline;
+      gap: 3px;
+    }
+
+    .metric-unit {
+      font-size: 15px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .warning-strip {
+      background: rgba(251, 191, 36, 0.14);
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      color: #fde68a;
+      border-radius: 12px;
+      padding: 9px 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+      margin-bottom: 10px;
+      display: none;
+    }
+
+    .forecast-box {
+      background: var(--inner-bg);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 15px;
+      padding: 12px 14px;
+    }
+
+    .forecast-title {
+      font-size: 12px;
+      color: var(--accent-blue);
+      font-weight: 700;
+      margin-bottom: 5px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .forecast-text {
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: #e2e8f0;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- 頂部時鐘與自動更新 -->
+    <div class="top-bar">
+      <div>
+        <div class="date-text" id="dateDisplay">--月--日 週-</div>
+        <div class="clock-row">
+          <div class="clock-main" id="clockMain">--:--</div>
+          <div class="clock-sec" id="clockSec">--</div>
+        </div>
+      </div>
+      <div class="refresh-box">
+        <div class="refresh-info">
+          <div class="countdown-line">
+            <span class="pulse-dot"></span>
+            <span id="countdownText">15秒後更新</span>
+          </div>
+          <div class="last-update" id="lastUpdateText">載入中...</div>
+        </div>
+        <button class="icon-btn" id="manualRefreshBtn" title="立即更新" aria-label="立即更新">
+          <svg id="refreshIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
+            <path d="M21 3v5h-5" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- GPS 定位狀態橫幅 -->
+    <div class="gps-banner">
+      <div class="gps-status">
+        <span class="status-dot" id="gpsDot"></span>
+        <span id="gpsMsg">正在偵測最近港鐵站...</span>
+      </div>
+      <button class="gps-btn" id="relocateBtn">📍 重新定位</button>
+    </div>
+
+    <!-- 港鐵實時到站卡片 -->
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="station-title" id="stationTitle">西營盤站</div>
+          <div class="station-meta" id="linePills"></div>
+        </div>
+        <select class="clean-select" id="stationSelect" aria-label="選擇港鐵站"></select>
+      </div>
+      <div id="mtrSchedules">
+        <div class="empty-msg">正在讀取港鐵實時班次...</div>
+      </div>
+    </div>
+
+    <!-- 香港天文台實時天氣與預測卡片 -->
+    <div class="card">
+      <div class="card-header" style="margin-bottom: 12px;">
+        <div>
+          <div class="station-title" style="font-size: 19px;">🌤️ 實時天氣與預測</div>
+          <div class="date-text" id="weatherSub" style="margin-top: 3px;">自動配對最近氣象站</div>
+        </div>
+        <select class="clean-select" id="districtSelect" aria-label="選擇天氣分區"></select>
+      </div>
+
+      <div class="warning-strip" id="warningStrip"></div>
+
+      <div class="weather-grid">
+        <div class="metric-box">
+          <div class="metric-label">
+            <span>當前氣溫</span>
+            <span style="color: var(--accent-amber);">●</span>
+          </div>
+          <div class="metric-val">
+            <span id="tempVal">--</span>
+            <span class="metric-unit">°C</span>
+          </div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">
+            <span>相對濕度</span>
+            <span style="color: var(--accent-blue);">●</span>
+          </div>
+          <div class="metric-val">
+            <span id="humVal">--</span>
+            <span class="metric-unit">%</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="forecast-box">
+        <div class="forecast-title">
+          <span>本港地區天氣預測</span>
+          <span id="forecastPeriod" style="color: var(--text-muted); font-weight: 500;">天文台</span>
+        </div>
+        <div class="forecast-text" id="forecastDesc">正在載入天文台天氣預報...</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 港鐵路線設定
+    const LINES = {
+      ISL: { name: "港島綫", color: "#0075c9", upLabel: "往柴灣方向", downLabel: "往堅尼地城方向" },
+      TWL: { name: "荃灣綫", color: "#e2231a", upLabel: "往荃灣方向", downLabel: "往中環方向" },
+      KTL: { name: "觀塘綫", color: "#1a9431", upLabel: "往調景嶺方向", downLabel: "往黃埔方向" },
+      TKL: { name: "將軍澳綫", color: "#6b208b", upLabel: "往寶琳 / 康城方向", downLabel: "往北角方向" },
+      TCL: { name: "東涌綫", color: "#fe7f1d", upLabel: "往東涌方向", downLabel: "往香港方向" },
+      AEL: { name: "機場快綫", color: "#1c7670", upLabel: "往博覽館方向", downLabel: "往香港方向" },
+      TML: { name: "屯馬綫", color: "#9a3b26", upLabel: "往屯門方向", downLabel: "往烏溪沙方向" },
+      EAL: { name: "東鐵綫", color: "#53b7e8", upLabel: "往羅湖 / 落馬洲方向", downLabel: "往金鐘方向" },
+      SIL: { name: "南港島綫", color: "#b5bd00", upLabel: "往海怡半島方向", downLabel: "往金鐘方向" }
+    };
+
+    // 全港重鐵車站資料庫（支援港鐵 Next Train API）
+    const STATIONS = [
+      // 港島綫
+      { code: "KET", name: "堅尼地城站", lat: 22.2812, lng: 114.1288, lines: ["ISL"] },
+      { code: "HKU", name: "香港大學站", lat: 22.2840, lng: 114.1355, lines: ["ISL"] },
+      { code: "SYP", name: "西營盤站", lat: 22.2858, lng: 114.1426, lines: ["ISL"] },
+      { code: "SHW", name: "上環站", lat: 22.2869, lng: 114.1516, lines: ["ISL"] },
+      { code: "CEN", name: "中環站", lat: 22.2819, lng: 114.1581, lines: ["ISL", "TWL"] },
+      { code: "ADM", name: "金鐘站", lat: 22.2790, lng: 114.1646, lines: ["ISL", "TWL", "EAL", "SIL"] },
+      { code: "WAC", name: "灣仔站", lat: 22.2775, lng: 114.1731, lines: ["ISL"] },
+      { code: "CAB", name: "銅鑼灣站", lat: 22.2804, lng: 114.1852, lines: ["ISL"] },
+      { code: "TIH", name: "天后站", lat: 22.2827, lng: 114.1917, lines: ["ISL"] },
+      { code: "FOH", name: "炮台山站", lat: 22.2879, lng: 114.1939, lines: ["ISL"] },
+      { code: "NOP", name: "北角站", lat: 22.2911, lng: 114.2008, lines: ["ISL", "TKL"] },
+      { code: "QUB", name: "鰂魚涌站", lat: 22.2881, lng: 114.2121, lines: ["ISL", "TKL"] },
+      { code: "TAK", name: "太古站", lat: 22.2846, lng: 114.2165, lines: ["ISL"] },
+      { code: "SWH", name: "西灣河站", lat: 22.2821, lng: 114.2221, lines: ["ISL"] },
+      { code: "SKW", name: "筲箕灣站", lat: 22.2791, lng: 114.2286, lines: ["ISL"] },
+      { code: "HFC", name: "杏花邨站", lat: 22.2768, lng: 114.2397, lines: ["ISL"] },
+      { code: "CHW", name: "柴灣站", lat: 22.2644, lng: 114.2367, lines: ["ISL"] },
+
+      // 荃灣綫
+      { code: "TST", name: "尖沙咀站", lat: 22.2975, lng: 114.1722, lines: ["TWL"] },
+      { code: "JOR", name: "佐敦站", lat: 22.3049, lng: 114.1717, lines: ["TWL"] },
+      { code: "YMT", name: "油麻地站", lat: 22.3132, lng: 114.1706, lines: ["TWL", "KTL"] },
+      { code: "MOK", name: "旺角站", lat: 22.3193, lng: 114.1694, lines: ["TWL", "KTL"] },
+      { code: "PRE", name: "太子站", lat: 22.3245, lng: 114.1683, lines: ["TWL", "KTL"] },
+      { code: "SSP", name: "深水埗站", lat: 22.3308, lng: 114.1622, lines: ["TWL"] },
+      { code: "CSW", name: "長沙灣站", lat: 22.3354, lng: 114.1564, lines: ["TWL"] },
+      { code: "LCK", name: "荔枝角站", lat: 22.3374, lng: 114.1483, lines: ["TWL"] },
+      { code: "MEF", name: "美孚站", lat: 22.3381, lng: 114.1376, lines: ["TWL", "TML"] },
+      { code: "LAK", name: "荔景站", lat: 22.3485, lng: 114.1262, lines: ["TWL", "TCL"] },
+      { code: "KWF", name: "葵芳站", lat: 22.3567, lng: 114.1279, lines: ["TWL"] },
+      { code: "KWH", name: "葵興站", lat: 22.3632, lng: 114.1312, lines: ["TWL"] },
+      { code: "TWH", name: "大窩口站", lat: 22.3708, lng: 114.1251, lines: ["TWL"] },
+      { code: "TSW", name: "荃灣站", lat: 22.3736, lng: 114.1178, lines: ["TWL"] },
+
+      // 觀塘綫
+      { code: "WHA", name: "黃埔站", lat: 22.3051, lng: 114.1897, lines: ["KTL"] },
+      { code: "HOM", name: "何文田站", lat: 22.3092, lng: 114.1827, lines: ["KTL", "TML"] },
+      { code: "SKM", name: "石硤尾站", lat: 22.3319, lng: 114.1686, lines: ["KTL"] },
+      { code: "KOT", name: "九龍塘站", lat: 22.3369, lng: 114.1763, lines: ["KTL", "EAL"] },
+      { code: "LOF", name: "樂富站", lat: 22.3381, lng: 114.1872, lines: ["KTL"] },
+      { code: "WTS", name: "黃大仙站", lat: 22.3418, lng: 114.1939, lines: ["KTL"] },
+      { code: "DIH", name: "鑽石山站", lat: 22.3401, lng: 114.2016, lines: ["KTL", "TML"] },
+      { code: "CHH", name: "彩虹站", lat: 22.3349, lng: 114.2089, lines: ["KTL"] },
+      { code: "KOB", name: "九龍灣站", lat: 22.3235, lng: 114.2141, lines: ["KTL"] },
+      { code: "NTK", name: "牛頭角站", lat: 22.3156, lng: 114.2191, lines: ["KTL"] },
+      { code: "KWT", name: "觀塘站", lat: 22.3122, lng: 114.2264, lines: ["KTL"] },
+      { code: "LAT", name: "藍田站", lat: 22.3068, lng: 114.2333, lines: ["KTL"] },
+      { code: "YAT", name: "油塘站", lat: 22.2977, lng: 114.2374, lines: ["KTL", "TKL"] },
+      { code: "TIK", name: "調景嶺站", lat: 22.3046, lng: 114.2525, lines: ["KTL", "TKL"] },
+
+      // 將軍澳綫
+      { code: "TKO", name: "將軍澳站", lat: 22.3075, lng: 114.2600, lines: ["TKL"] },
+      { code: "HAH", name: "坑口站", lat: 22.3156, lng: 114.2644, lines: ["TKL"] },
+      { code: "POA", name: "寶琳站", lat: 22.3226, lng: 114.2581, lines: ["TKL"] },
+      { code: "LHP", name: "康城站", lat: 22.2957, lng: 114.2692, lines: ["TKL"] },
+
+      // 東涌綫 & 機場快綫
+      { code: "HOK", name: "香港站", lat: 22.2849, lng: 114.1583, lines: ["TCL", "AEL"] },
+      { code: "KOW", name: "九龍站", lat: 22.3048, lng: 114.1615, lines: ["TCL", "AEL"] },
+      { code: "OLY", name: "奧運站", lat: 22.3178, lng: 114.1602, lines: ["TCL"] },
+      { code: "NAC", name: "南昌站", lat: 22.3267, lng: 114.1533, lines: ["TCL", "TML"] },
+      { code: "TSY", name: "青衣站", lat: 22.3585, lng: 114.1070, lines: ["TCL", "AEL"] },
+      { code: "SUN", name: "欣澳站", lat: 22.3318, lng: 114.0289, lines: ["TCL"] },
+      { code: "TUC", name: "東涌站", lat: 22.2892, lng: 113.9414, lines: ["TCL"] },
+      { code: "AIR", name: "機場站", lat: 22.3158, lng: 113.9366, lines: ["AEL"] },
+      { code: "AWE", name: "博覽館站", lat: 22.3217, lng: 113.9412, lines: ["AEL"] },
+
+      // 屯馬綫（原西鐵綫及馬鞍山綫）
+      { code: "TUM", name: "屯門站", lat: 22.3953, lng: 113.9731, lines: ["TML"] },
+      { code: "SIH", name: "兆康站", lat: 22.4117, lng: 113.9788, lines: ["TML"] },
+      { code: "TIS", name: "天水圍站", lat: 22.4481, lng: 114.0046, lines: ["TML"] },
+      { code: "LOP", name: "朗屏站", lat: 22.4478, lng: 114.0253, lines: ["TML"] },
+      { code: "YUL", name: "元朗站", lat: 22.4461, lng: 114.0352, lines: ["TML"] },
+      { code: "KSR", name: "錦上路站", lat: 22.4347, lng: 114.0634, lines: ["TML"] },
+      { code: "TWW", name: "荃灣西站", lat: 22.3687, lng: 114.1097, lines: ["TML"] },
+      { code: "AUS", name: "柯士甸站", lat: 22.3046, lng: 114.1664, lines: ["TML"] },
+      { code: "ETS", name: "尖東站", lat: 22.2955, lng: 114.1753, lines: ["TML"] },
+      { code: "HUH", name: "紅磡站", lat: 22.3029, lng: 114.1816, lines: ["TML", "EAL"] },
+      { code: "TKW", name: "土瓜灣站", lat: 22.3174, lng: 114.1876, lines: ["TML"] },
+      { code: "SUW", name: "宋皇臺站", lat: 22.3259, lng: 114.1912, lines: ["TML"] },
+      { code: "KAT", name: "啟德站", lat: 22.3304, lng: 114.1997, lines: ["TML"] },
+      { code: "HIK", name: "顯徑站", lat: 22.3642, lng: 114.1714, lines: ["TML"] },
+      { code: "TAW", name: "大圍站", lat: 22.3731, lng: 114.1786, lines: ["TML", "EAL"] },
+      { code: "CKT", name: "車公廟站", lat: 22.3747, lng: 114.1862, lines: ["TML"] },
+      { code: "STW", name: "沙田圍站", lat: 22.3772, lng: 114.1948, lines: ["TML"] },
+      { code: "CIO", name: "第一城站", lat: 22.3827, lng: 114.2036, lines: ["TML"] },
+      { code: "SHM", name: "石門站", lat: 22.3879, lng: 114.2084, lines: ["TML"] },
+      { code: "TSH", name: "大水坑站", lat: 22.4089, lng: 114.2231, lines: ["TML"] },
+      { code: "HEO", name: "恆安站", lat: 22.4176, lng: 114.2259, lines: ["TML"] },
+      { code: "MOS", name: "馬鞍山站", lat: 22.4246, lng: 114.2315, lines: ["TML"] },
+      { code: "WKS", name: "烏溪沙站", lat: 22.4293, lng: 114.2436, lines: ["TML"] },
+
+      // 東鐵綫
+      { code: "EXC", name: "會展站", lat: 22.2816, lng: 114.1753, lines: ["EAL"] },
+      { code: "MKK", name: "旺角東站", lat: 22.3223, lng: 114.1728, lines: ["EAL"] },
+      { code: "SHT", name: "沙田站", lat: 22.3824, lng: 114.1876, lines: ["EAL"] },
+      { code: "FOT", name: "火炭站", lat: 22.3953, lng: 114.1983, lines: ["EAL"] },
+      { code: "UNI", name: "大學站", lat: 22.4133, lng: 114.2102, lines: ["EAL"] },
+      { code: "TAP", name: "大埔墟站", lat: 22.4447, lng: 114.1704, lines: ["EAL"] },
+      { code: "TWO", name: "太和站", lat: 22.4511, lng: 114.1612, lines: ["EAL"] },
+      { code: "FAN", name: "粉嶺站", lat: 22.4922, lng: 114.1387, lines: ["EAL"] },
+      { code: "SHS", name: "上水站", lat: 22.5011, lng: 114.1281, lines: ["EAL"] },
+      { code: "LOW", name: "羅湖站", lat: 22.5283, lng: 114.1133, lines: ["EAL"] },
+      { code: "LMC", name: "落馬洲站", lat: 22.5146, lng: 114.0656, lines: ["EAL"] },
+
+      // 南港島綫
+      { code: "OCP", name: "海洋公園站", lat: 22.2486, lng: 114.1742, lines: ["SIL"] },
+      { code: "WCH", name: "黃竹坑站", lat: 22.2481, lng: 114.1681, lines: ["SIL"] },
+      { code: "LET", name: "利東站", lat: 22.2422, lng: 114.1561, lines: ["SIL"] },
+      { code: "SOH", name: "海怡半島站", lat: 22.2364, lng: 114.1492, lines: ["SIL"] }
+    ];
+
+    // 終點站代碼轉中文名稱對照
+    const DEST_NAMES = {
+      KET: "堅尼地城", CHW: "柴灣", TSW: "荃灣", CEN: "中環",
+      TIK: "調景嶺", WHA: "黃埔", POA: "寶琳", LHP: "康城", NOP: "北角",
+      TUC: "東涌", HOK: "香港", AWE: "博覽館", TUM: "屯門", WKS: "烏溪沙",
+      ADM: "金鐘", LOW: "羅湖", LMC: "落馬洲", SOH: "海怡半島",
+      SHT: "沙田", TAP: "大埔墟", SHS: "上水", HUH: "紅磡", TAW: "大圍", MKK: "旺角東"
+    };
+
+    // 天文台主要自動氣象站座標（用於自動配對最近氣象站）
+    const WEATHER_STATIONS = [
+      { place: "香港公園", lat: 22.2783, lng: 114.1622 },
+      { place: "跑馬地", lat: 22.2706, lng: 114.1836 },
+      { place: "山頂", lat: 22.2711, lng: 114.1492 },
+      { place: "筲箕灣", lat: 22.2817, lng: 114.2361 },
+      { place: "黃竹坑", lat: 22.2478, lng: 114.1736 },
+      { place: "赤柱", lat: 22.2142, lng: 114.2186 },
+      { place: "九龍城", lat: 22.3350, lng: 114.1847 },
+      { place: "京士柏", lat: 22.3119, lng: 114.1728 },
+      { place: "香港天文台", lat: 22.3019, lng: 114.1742 },
+      { place: "深水埗", lat: 22.3358, lng: 114.1369 },
+      { place: "啟德跑道公園", lat: 22.3097, lng: 114.2133 },
+      { place: "黃大仙", lat: 22.3394, lng: 114.2053 },
+      { place: "觀塘", lat: 22.3186, lng: 114.2247 },
+      { place: "將軍澳", lat: 22.3158, lng: 114.2556 },
+      { place: "青衣", lat: 22.3442, lng: 114.1100 },
+      { place: "荃灣可觀", lat: 22.3836, lng: 114.1078 },
+      { place: "荃灣城門谷", lat: 22.3756, lng: 114.1267 },
+      { place: "沙田", lat: 22.4025, lng: 114.2100 },
+      { place: "大埔", lat: 22.4461, lng: 114.1789 },
+      { place: "上水", lat: 22.5019, lng: 114.1111 },
+      { place: "元朗公園", lat: 22.4408, lng: 114.0183 },
+      { place: "屯門", lat: 22.3858, lng: 113.9642 },
+      { place: "赤鱲角", lat: 22.3094, lng: 113.9219 }
+    ];
+
+    let currentStation = STATIONS.find(s => s.code === "SYP");
+    let userCoords = null;
+    let selectedPlace = "香港公園";
+    let countdown = 15;
+    let latestTempData = [];
+
+    // 計算兩點直線距離（米）
+    function getDistanceMeters(lat1, lng1, lat2, lng2) {
+      const R = 6371000;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLng = (lng2 - lng1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLng / 2) * Math.sin(dLng / 2);
+      return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+    }
+
+    // 初始化車站下拉選單
+    function initSelectors() {
+      const stationSelect = document.getElementById("stationSelect");
+      STATIONS.forEach(st => {
+        const opt = document.createElement("option");
+        opt.value = st.code;
+        opt.textContent = st.name;
+        if (st.code === currentStation.code) opt.selected = true;
+        stationSelect.appendChild(opt);
+      });
+
+      stationSelect.addEventListener("change", (e) => {
+        const found = STATIONS.find(s => s.code === e.target.value);
+        if (found) {
+          currentStation = found;
+          matchNearestWeather(found.lat, found.lng);
+          updateStationUI();
+          fetchAllData();
+        }
+      });
+
+      const districtSelect = document.getElementById("districtSelect");
+      WEATHER_STATIONS.forEach(ws => {
+        const opt = document.createElement("option");
+        opt.value = ws.place;
+        opt.textContent = ws.place;
+        if (ws.place === selectedPlace) opt.selected = true;
+        districtSelect.appendChild(opt);
+      });
+
+      districtSelect.addEventListener("change", (e) => {
+        selectedPlace = e.target.value;
+        document.getElementById("weatherSub").textContent = `氣象站：${selectedPlace}`;
+        renderTemperature();
+      });
+    }
+
+    // 根據座標自動配對最近氣象站
+    function matchNearestWeather(lat, lng) {
+      let nearest = WEATHER_STATIONS[0];
+      let minDist = Infinity;
+      WEATHER_STATIONS.forEach(ws => {
+        const d = getDistanceMeters(lat, lng, ws.lat, ws.lng);
+        if (d < minDist) {
+          minDist = d;
+          nearest = ws;
+        }
+      });
+      selectedPlace = nearest.place;
+      document.getElementById("districtSelect").value = selectedPlace;
+      document.getElementById("weatherSub").textContent = `最近氣象站：${selectedPlace}`;
+      renderTemperature();
+    }
+
+    // GPS 定位尋找最近港鐵站
+    function locateNearestStation() {
+      const gpsDot = document.getElementById("gpsDot");
+      const gpsMsg = document.getElementById("gpsMsg");
+      gpsDot.classList.remove("ok");
+      gpsMsg.textContent = "正在取得 GPS 定位...";
+
+      if (!navigator.geolocation) {
+        gpsMsg.textContent = "瀏覽器不支援定位，預設西營盤站";
+        return;
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          userCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          let nearest = STATIONS[0];
+          let minDist = Infinity;
+
+          STATIONS.forEach(st => {
+            const d = getDistanceMeters(userCoords.lat, userCoords.lng, st.lat, st.lng);
+            if (d < minDist) {
+              minDist = d;
+              nearest = st;
+            }
+          });
+
+          currentStation = nearest;
+          document.getElementById("stationSelect").value = nearest.code;
+          gpsDot.classList.add("ok");
+          const distStr = minDist >= 1000 ? `${(minDist / 1000).toFixed(1)} 公里` : `${minDist} 米`;
+          gpsMsg.textContent = `已鎖定最近車站：${nearest.name}（約 ${distStr}）`;
+
+          matchNearestWeather(userCoords.lat, userCoords.lng);
+          updateStationUI();
+          fetchAllData();
+        },
+        (err) => {
+          gpsDot.classList.remove("ok");
+          gpsMsg.textContent = "無法取得定位（請檢查權限），預設西營盤站";
+          updateStationUI();
+          fetchAllData();
+        },
+        { enableHighAccuracy: true, timeout: 7000, maximumAge: 30000 }
+      );
+    }
+
+    // 更新車站標題與路線標籤
+    function updateStationUI() {
+      document.getElementById("stationTitle").textContent = currentStation.name;
+      const pillsBox = document.getElementById("linePills");
+      pillsBox.innerHTML = "";
+      currentStation.lines.forEach(lineCode => {
+        const info = LINES[lineCode];
+        if (!info) return;
+        const pill = document.createElement("span");
+        pill.className = "line-pill";
+        pill.innerHTML = `<span class="line-color-dot" style="background:${info.color}"></span>${info.name}`;
+        pillsBox.appendChild(pill);
+      });
+    }
+
+    // 抓取單一路線班次
+    async function fetchLineSchedule(lineCode, staCode) {
+      const url = `https://rt.data.gov.hk/v1/transport/mtr/getSchedule.php?line=${lineCode}&sta=${staCode}&lang=TC`;
+      const res = await fetch(url);
+      const json = await res.json();
+      const key = `${lineCode}-${staCode}`;
+      if (json.status === 1 && json.data && json.data[key]) {
+        return json.data[key];
+      }
+      return null;
+    }
+
+    // 渲染所有路線班次
+    async function updateMTR() {
+      const container = document.getElementById("mtrSchedules");
+      try {
+        const results = await Promise.all(
+          currentStation.lines.map(async (lineCode) => {
+            const data = await fetchLineSchedule(lineCode, currentStation.code);
+            return { lineCode, data };
+          })
+        );
+
+        let html = "";
+        results.forEach(({ lineCode, data }) => {
+          const lineInfo = LINES[lineCode];
+          const showLineHeader = currentStation.lines.length > 1;
+
+          html += `<div class="line-section">`;
+          if (showLineHeader) {
+            html += `<div class="line-divider-label"><span class="line-color-dot" style="background:${lineInfo.color}"></span>${lineInfo.name}</div>`;
+          }
+
+          if (!data) {
+            html += `<div class="dir-box"><div class="empty-msg">暫無${lineInfo.name}實時班次資料（或非服務時間）</div></div>`;
+          } else {
+            // 上行
+            html += renderDirectionBlock(lineInfo.upLabel, "上行", data.UP || []);
+            // 下行
+            html += renderDirectionBlock(lineInfo.downLabel, "下行", data.DOWN || []);
+          }
+          html += `</div>`;
+        });
+
+        container.innerHTML = html;
+      } catch (e) {
+        container.innerHTML = `<div class="empty-msg">讀取港鐵班次失敗，請稍後重試</div>`;
+      }
+    }
+
+    function renderDirectionBlock(title, tag, trains) {
+      let rows = "";
+      const list = trains.slice(0, 3);
+      if (list.length === 0) {
+        rows = `<div class="empty-msg">暫無即將到站列車</div>`;
+      } else {
+        list.forEach(t => {
+          const destText = DEST_NAMES[t.dest] || t.dest;
+          const timePart = t.time ? t.time.split(" ")[1]?.slice(0, 5) : "";
+          const ttnt = parseInt(t.ttnt, 10);
+          let etaHtml = "";
+          if (isNaN(ttnt) || ttnt <= 0) {
+            etaHtml = `<span class="eta-num urgent" style="font-size:17px;">即將到達</span>`;
+          } else {
+            etaHtml = `<span class="eta-num ${ttnt <= 2 ? "urgent" : ""}">${ttnt}</span><span class="eta-unit">分鐘</span>`;
+          }
+
+          rows += `
+            <div class="train-row">
+              <div class="train-left">
+                <span class="plat-tag">${t.plat}號月台</span>
+                <span class="dest-name">往 ${destText}</span>
+                <span class="exact-time">${timePart}</span>
+              </div>
+              <div class="train-right">${etaHtml}</div>
+            </div>
+          `;
+        });
+      }
+
+      return `
+        <div class="dir-box">
+          <div class="dir-header">
+            <div class="dir-title"><span class="dir-badge">往</span>${title}</div>
+            <div class="dir-sub">${tag}</div>
+          </div>
+          <div class="train-list">${rows}</div>
+        </div>
+      `;
+    }
+
+    // 渲染選定氣象站氣溫
+    function renderTemperature() {
+      if (!latestTempData.length) return;
+      const match = latestTempData.find(item => item.place === selectedPlace) || latestTempData[0];
+      if (match) {
+        document.getElementById("tempVal").textContent = match.value;
+      }
+    }
+
+    // 抓取天文台實時天氣與預報
+    async function updateWeather() {
+      try {
+        const [rhrRes, flwRes] = await Promise.all([
+          fetch("https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=rhrread&lang=tc"),
+          fetch("https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=flw&lang=tc")
+        ]);
+
+        const rhr = await rhrRes.json();
+        const flw = await flwRes.json();
+
+        if (rhr.temperature && rhr.temperature.data) {
+          latestTempData = rhr.temperature.data;
+          renderTemperature();
+        }
+
+        if (rhr.humidity && rhr.humidity.data && rhr.humidity.data[0]) {
+          document.getElementById("humVal").textContent = rhr.humidity.data[0].value;
+        }
+
+        const warnEl = document.getElementById("warningStrip");
+        if (rhr.warningMessage && rhr.warningMessage.length > 0) {
+          warnEl.style.display = "block";
+          warnEl.textContent = "⚠️ " + rhr.warningMessage.join(" ｜ ");
+        } else {
+          warnEl.style.display = "none";
+        }
+
+        if (flw) {
+          document.getElementById("forecastPeriod").textContent = flw.forecastPeriod || "本港預報";
+          const desc = [flw.generalSituation, flw.forecastDesc, flw.outlook].filter(Boolean).join(" ");
+          document.getElementById("forecastDesc").textContent = desc || "暫無詳細預測";
+        }
+      } catch (e) {
+        document.getElementById("forecastDesc").textContent = "暫時無法連接香港天文台伺服器";
+      }
+    }
+
+    // 同步刷新所有資料
+    async function fetchAllData() {
+      const icon = document.getElementById("refreshIcon");
+      icon.classList.add("spin");
+      await Promise.all([updateMTR(), updateWeather()]);
+      const now = new Date();
+      document.getElementById("lastUpdateText").textContent =
+        `更新於 ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}:${String(now.getSeconds()).padStart(2, "0")}`;
+      countdown = 15;
+      icon.classList.remove("spin");
+    }
+
+    // 時鐘與 15 秒倒數計時器
+    function startTimers() {
+      const days = ["週日", "週一", "週二", "週三", "週四", "週五", "週六"];
+      function tick() {
+        const now = new Date();
+        document.getElementById("dateDisplay").textContent =
+          `${now.getMonth() + 1}月${now.getDate()}日 ${days[now.getDay()]}`;
+        document.getElementById("clockMain").textContent =
+          `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+        document.getElementById("clockSec").textContent =
+          String(now.getSeconds()).padStart(2, "0");
+
+        countdown--;
+        if (countdown <= 0) {
+          fetchAllData();
+        } else {
+          document.getElementById("countdownText").textContent = `${countdown}秒後更新`;
+        }
+      }
+      tick();
+      setInterval(tick, 1000);
+    }
+
+    document.getElementById("manualRefreshBtn").addEventListener("click", fetchAllData);
+    document.getElementById("relocateBtn").addEventListener("click", locateNearestStation);
+
+    initSelectors();
+    updateStationUI();
+    startTimers();
+    locateNearestStation();
+  </script>
+</body>
+</html>
